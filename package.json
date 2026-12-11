@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "@asd14/github-actions",
+  "version": "0.0.0",
+  "description": "Composite GitHub Actions to detect secrets, set up node_modules and release with semantic-release, each as one step of a job your workflow owns",
+  "license": "Apache-2.0",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asd-xiv/github-actions.git"
+  },
+  "scripts": {
+    "----UTIL": "",
+    "prepare": "git config --local core.hooksPath .githook",
+    "format": "prettier --write .",
+    "----CODE-ANALYSIS": "",
+    "lint": "prettier --check ."
+  },
+  "devDependencies": {
+    "@asd14/prettier-config": "^1.8.0",
+    "@asd14/release-config": "^1.0.0",
+    "@commitlint/cli": "^21.3.0",
+    "prettier": "^3.10.2",
+    "semantic-release": "^26.0.2"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "^26.13.0",
+      "onFail": "warn"
+    }
+  }
+}

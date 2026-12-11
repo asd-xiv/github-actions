@@ -1,0 +1,101 @@
+name: CI
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# On main, a newer run waits for the running one, so a release does not stop
+# midway
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Each job runs this repo's own copy of an action, eg. ./detect-secrets, so a
+# change to an action runs here before the release that ships it
+jobs:
+  detect-secrets:
+    name: Detect Secrets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect secrets
+        uses: ./detect-secrets
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup node_modules
+        uses: ./setup-node-modules
+
+      - name: Run linting
+        run: npm run lint
+
+  lint-title:
+    name: Conventional Commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup node_modules
+        uses: ./setup-node-modules
+
+      - name: Validate PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: echo "$PR_TITLE" | npx commitlint
+
+  release:
+    name: Release
+    if: github.ref == 'refs/heads/main'
+    needs: [detect-secrets, lint]
+    runs-on: ubuntu-latest
+    permissions:
+      # Push the tags, and create the GitHub release
+      contents: write
+      # Comment on the issues and pull requests a release closes
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup node_modules
+        uses: ./setup-node-modules
+
+      - name: Release
+        uses: ./semantic-release
+
+      # A caller's `uses: ...@v1` needs a git tag named v1, and semantic-release
+      # creates only the full version, eg. v1.2.0.
+      # This step points v1 at the latest version tag, so a caller on @v1 gets
+      # each 1.x release without a commit. A re-run of an older run keeps
+      # v1 on the newest release.
+      - name: Move the major tag
+        run: |
+          latest_tag=$(git tag --list 'v*.*.*' --sort=-version:refname | head -n 1)
+          if [ -z "$latest_tag" ]; then
+            echo "The repo does not have a release yet"
+            exit 0
+          fi
+          # v1.2.0 -> v1
+          major_tag=${latest_tag%%.*}
+          git tag --force "$major_tag" "$latest_tag"
+          git push --force origin "refs/tags/$major_tag"

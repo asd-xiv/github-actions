@@ -1,0 +1,41 @@
+name: Setup node_modules
+description:
+  Set up Node.js from package.json, and restore node_modules from the cache. On
+  a miss, install them and cache them. Needs a checkout first
+inputs:
+  path:
+    description:
+      The node_modules folders to cache, one per line, eg. one per workspace
+    default: node_modules
+runs:
+  using: composite
+  steps:
+    # This action caches node_modules, so setup-node's npm cache would only
+    # store the same packages a second time
+    - name: Setup Node.js
+      id: node
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: package.json
+        package-manager-cache: false
+
+    # A native module builds for one OS, CPU and Node.js version
+    - name: Restore node_modules
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.path }}
+        # prettier-ignore
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+
+    - name: Install node_modules
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: sh
+      run: npm clean-install
+
+    - name: Cache node_modules
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}

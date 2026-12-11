@@ -1,0 +1,33 @@
+name: Detect secrets
+description: >-
+  Scan every commit of the checkout for secrets, with gitleaks. Needs a checkout
+  with the full history, eg. actions/checkout with fetch-depth: 0
+runs:
+  using: composite
+  steps:
+    # A shallow checkout has only its last commits, so gitleaks would scan only
+    # those and still pass. Outside a checkout, git prints an error in place of
+    # "false"
+    - name: Check for the full history
+      shell: sh
+      run: |
+        if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+          echo "::error::Check out the full history, with fetch-depth: 0"
+          exit 1
+        fi
+
+    # Run gitleaks as the runner's user, who owns the checkout.
+    #
+    # - A Docker action runs as root, so gitleaks's git refuses the checkout as
+    #   "dubious ownership", doesn't scan any commits and silently passes
+    #
+    # - `--network none` and the read-only mount keep the image from sending
+    #   the code out or changing it
+    - name: Run gitleaks
+      shell: sh
+      run: |
+        docker run \
+        --rm --network none \
+        --user "$(id -u):$(id -g)" \
+        --volume "$PWD:/repo:ro" \
+        --workdir /repo zricethezav/gitleaks:latest git --redact --verbose .
