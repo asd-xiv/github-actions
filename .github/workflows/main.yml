@@ -20,7 +20,6 @@ concurrency:
 # change to an action runs here before the release that ships it
 jobs:
   detect-secrets:
-    name: Detect Secrets
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -31,8 +30,19 @@ jobs:
       - name: Detect secrets
         uses: ./detect-secrets
 
+  audit-dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup node_modules
+        uses: ./setup-node-modules
+
+      - name: Audit dependencies
+        uses: ./audit-dependencies
+
   lint:
-    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -45,7 +55,6 @@ jobs:
         run: npm run lint
 
   lint-title:
-    name: Conventional Commit
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -61,9 +70,8 @@ jobs:
         run: echo "$PR_TITLE" | npx commitlint
 
   release:
-    name: Release
     if: github.ref == 'refs/heads/main'
-    needs: [detect-secrets, lint]
+    needs: [detect-secrets, audit-dependencies, lint]
     runs-on: ubuntu-latest
     permissions:
       # Push the tags, and create the GitHub release

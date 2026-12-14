@@ -1,0 +1,46 @@
+name: Audit dependencies
+description:
+  Stop the job when an installed package fails npm's check of its registry
+  signature and provenance, or has a known vulnerability at the audit level or
+  above. Needs node_modules
+inputs:
+  audit-level:
+    description:
+      The lowest severity that stops the job, as npm audit's --audit-level takes
+      it, eg. high. none never stops it
+    default: critical
+  omit:
+    description:
+      The types of dependency the vulnerability audit skips, as npm audit's
+      --omit takes them, separated by spaces, eg. dev. The signature check still
+      covers every package
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Verify the registry signatures
+      shell: sh
+      run: npm audit signatures
+
+    # GitHub pastes a ${{ }} expression into the script as code, so the inputs
+    # come in through environment variables
+    - name: Stop on a vulnerability at the audit level
+      shell: sh
+      env:
+        AUDIT_LEVEL: ${{ inputs.audit-level }}
+        OMIT: ${{ inputs.omit }}
+      run: |
+        # Split OMIT on spaces, without expanding a glob in it
+        set -f
+        set --
+        for omit_type in $OMIT; do
+          # npm only warns on an invalid type, then audits every package
+          case "$omit_type" in
+            dev | optional | peer) set -- "$@" "--omit=$omit_type" ;;
+            *)
+              printf '::error::Not a type of dependency in omit: %s. Use dev, optional or peer\n' "$omit_type"
+              exit 2
+              ;;
+          esac
+        done
+        npm audit --audit-level="$AUDIT_LEVEL" "$@"

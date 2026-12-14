@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package.json",
   "name": "@asd14/github-actions",
   "version": "0.0.0",
-  "description": "Composite GitHub Actions to detect secrets, set up node_modules and release with semantic-release, each as one step of a job your workflow owns",
+  "description": "GitHub Actions to detect secrets, set up node_modules, audit dependencies and release with semantic-release.",
   "license": "Apache-2.0",
   "private": true,
   "repository": {

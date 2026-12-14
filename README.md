@@ -1,7 +1,7 @@
 # github-actions
 
-Composite GitHub Actions to detect secrets, set up node_modules and release with
-semantic-release, each as one step of a job your workflow owns.
+GitHub Actions to detect secrets, set up node_modules, audit dependencies and
+release with semantic-release.
 
 ## Quick start
 
@@ -69,6 +69,30 @@ On a miss, install them and cache them. Needs a checkout first.
   `engines.node` in `package.json`, in this order
 - The cache key is the runner's OS and CPU, the Node.js version, and the hash of
   `package-lock.json`
+
+### `audit-dependencies`
+
+Stop the job when an installed package fails npm's check of its registry
+signature and provenance, or has a known vulnerability at the audit level or
+above. Needs `node_modules`.
+
+```yaml
+- uses: asd-xiv/github-actions/setup-node-modules@v1
+- uses: asd-xiv/github-actions/audit-dependencies@v1
+  with:
+    # The lowest severity that stops the job: info, low, moderate, high,
+    # critical or none, which never stops it. Default: critical
+    audit-level: high
+    # The types of dependency the vulnerability audit skips: dev, optional or
+    # peer, separated by spaces. The signature check still covers every
+    # package. Default: none
+    omit: dev
+```
+
+- Keep the default `omit` in a job that releases: a devDependency, eg.
+  semantic-release, runs in that job and can publish to npm
+- A new advisory stops the job even when the repo has not changed. Update the
+  dependency, or pin a fixed version with `overrides` in `package.json`
 
 ### `semantic-release`
 
