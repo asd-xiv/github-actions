@@ -73,6 +73,23 @@ jobs:
           from: ${{ github.event.pull_request.base.sha }}
           to: ${{ github.event.pull_request.head.sha }}
 
+  # - The ruleset requires only this job, so a check can change without an
+  #   edit of the ruleset
+  # - Run `always()`, else GitHub skips the gate when a job it needs fails,
+  #   and counts the skipped gate as passed
+  verify-checks:
+    if: always() && github.event_name == 'pull_request'
+    needs: [detect-secrets, audit-dependencies, lint, lint-commit-msg]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a needed job did not pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
+
   release:
     if: github.ref == 'refs/heads/main'
     needs: [detect-secrets, audit-dependencies, lint]
