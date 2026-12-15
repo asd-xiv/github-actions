@@ -54,20 +54,24 @@ jobs:
       - name: Run linting
         run: npm run lint
 
-  lint-title:
+  lint-commit-msg:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # commitlint reads each commit of the range
 
       - name: Setup node_modules
         uses: ./setup-node-modules
 
-      - name: Validate PR title
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: echo "$PR_TITLE" | npx commitlint
+      - name: Lint the title and the commits
+        uses: ./lint-commit-msg
+        with:
+          text: ${{ github.event.pull_request.title }}
+          from: ${{ github.event.pull_request.base.sha }}
+          to: ${{ github.event.pull_request.head.sha }}
 
   release:
     if: github.ref == 'refs/heads/main'

@@ -1,7 +1,7 @@
 # github-actions
 
-GitHub Actions to detect secrets, set up node_modules, audit dependencies and
-release with semantic-release.
+GitHub Actions to detect secrets, set up node_modules, audit dependencies, lint
+commit messages and release with semantic-release.
 
 ## Quick start
 
@@ -93,6 +93,33 @@ above. Needs `node_modules`.
   semantic-release, runs in that job and can publish to npm
 - A new advisory stops the job even when the repo has not changed. Update the
   dependency, or pin a fixed version with `overrides` in `package.json`
+
+### `lint-commit-msg`
+
+Stop the job when a text, eg. a pull request title, or a commit of a range
+breaks the repo's commitlint rules. Needs `node_modules` with commitlint, and
+for a range, a checkout with the history of both ends.
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- uses: asd-xiv/github-actions/setup-node-modules@v1
+- uses: asd-xiv/github-actions/lint-commit-msg@v1
+  with:
+    # A message to lint. Default: none
+    text: ${{ github.event.pull_request.title }}
+    # The commit before the first one to lint, and the last one. Pass both.
+    # Default: none
+    from: ${{ github.event.pull_request.base.sha }}
+    to: ${{ github.event.pull_request.head.sha }}
+```
+
+- Lint the title and the commits in a repo that allows squash and rebase merges:
+  a squash merge can take the pull request's title as its message, and a rebase
+  merge keeps each commit's message
+- The action lints the text and the range before it fails, so the author sees
+  every bad message at once
 
 ### `semantic-release`
 

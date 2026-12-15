@@ -1,0 +1,49 @@
+name: Lint commit messages
+description:
+  Stop the job when a text, eg. a pull request title, or a commit of a range
+  breaks the repo's commitlint rules. Needs node_modules with commitlint, and
+  for a range, a checkout with the history of both ends
+inputs:
+  text:
+    description: A message to lint, eg. the title of a pull request
+    default: ""
+  from:
+    description:
+      The commit before the first one to lint, eg. the base of a pull request.
+      Pass it with to
+    default: ""
+  to:
+    description:
+      The last commit to lint, eg. the head of a pull request. Pass it with from
+    default: ""
+runs:
+  using: composite
+  steps:
+    # GitHub pastes a ${{ }} expression into the script as code, and a pull
+    # request title is its author's text, so the inputs come in through
+    # environment variables
+    - name: Lint commit messages
+      shell: sh
+      env:
+        TEXT: ${{ inputs.text }}
+        FROM: ${{ inputs.from }}
+        TO: ${{ inputs.to }}
+      run: |
+        if [ -z "$TEXT$FROM$TO" ]; then
+          printf '::error::Pass text, or from and to\n'
+          exit 2
+        fi
+        if [ -n "$FROM$TO" ] && { [ -z "$FROM" ] || [ -z "$TO" ]; }; then
+          printf '::error::Pass from and to together\n'
+          exit 2
+        fi
+
+        # Lint both before failing, so the author sees every bad message at once
+        status=0
+        if [ -n "$TEXT" ]; then
+          printf '%s\n' "$TEXT" | npx --no -- commitlint || status=1
+        fi
+        if [ -n "$FROM" ]; then
+          npx --no -- commitlint --from "$FROM" --to "$TO" || status=1
+        fi
+        exit "$status"
