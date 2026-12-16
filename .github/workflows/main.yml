@@ -91,7 +91,9 @@ jobs:
           done
 
   release:
-    if: github.ref == 'refs/heads/main'
+    # A private repo publishes nothing. Making it public turns the release
+    # on, with no edit of this workflow
+    if: github.ref == 'refs/heads/main' && !github.event.repository.private
     needs: [detect-secrets, audit-dependencies, lint]
     runs-on: ubuntu-latest
     permissions:
